@@ -5,6 +5,7 @@ import orderBy from 'lodash/orderBy';
 import { ndApiClient } from '/@/renderer/api/navidrome/navidrome-api';
 import { ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
 import { SubsonicController } from '/@/renderer/api/subsonic/subsonic-controller';
+import { normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ndNormalize } from '/@/shared/api/navidrome/navidrome-normalize';
 import { NDRadioListSort, NDSongListSort } from '/@/shared/api/navidrome/navidrome-types';
 import { ssNormalize } from '/@/shared/api/subsonic/subsonic-normalize';
@@ -151,7 +152,7 @@ export const NavidromeController: InternalControllerEndpoint = {
             throw new Error('Navidrome authentication requires a username and password');
         }
 
-        const cleanServerUrl = url.replace(/\/$/, '');
+        const cleanServerUrl = normalizeServerUrl(url);
 
         const res = await ndApiClient({ server: null, url: cleanServerUrl }).authenticate({
             body: {
@@ -1374,7 +1375,7 @@ export const NavidromeController: InternalControllerEndpoint = {
         const { apiClientProps, body, query } = args;
 
         const server = apiClientProps.server;
-        const serverUrl = server?.url?.replace(/\/$/, '');
+        const serverUrl = server?.url ? normalizeServerUrl(server.url) : undefined;
 
         if (!serverUrl) {
             throw new Error('Server is required');
@@ -1410,7 +1411,7 @@ export const NavidromeController: InternalControllerEndpoint = {
         const { apiClientProps, body, query } = args;
 
         const server = apiClientProps.server;
-        const serverUrl = server?.url?.replace(/\/$/, '');
+        const serverUrl = server?.url ? normalizeServerUrl(server.url) : undefined;
 
         if (!serverUrl) {
             throw new Error('Server is required');
@@ -1446,7 +1447,7 @@ export const NavidromeController: InternalControllerEndpoint = {
         const { apiClientProps, body, query } = args;
 
         const server = apiClientProps.server;
-        const serverUrl = server?.url?.replace(/\/$/, '');
+        const serverUrl = server?.url ? normalizeServerUrl(server.url) : undefined;
 
         if (!serverUrl) {
             throw new Error('Server is required');

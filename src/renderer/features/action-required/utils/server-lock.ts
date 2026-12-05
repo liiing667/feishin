@@ -1,7 +1,8 @@
+import { normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerType } from '/@/shared/types/types';
 
-export const normalizeServerUrl = (url: string) => url.trim().replace(/\/$/, '');
+export { normalizeServerUrl };
 
 export const findExistingServerLockServer = (
     serverList: Record<string, ServerListItemWithCredential>,

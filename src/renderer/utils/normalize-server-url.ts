@@ -1,9 +1,9 @@
 import { ServerListItem } from '/@/shared/types/domain-types';
 
 export const normalizeServerUrl = (url: string) => {
-    const trimmed = url.trim();
-    // Remove trailing slash
-    return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
+    // Remove all trailing slashes so concatenated paths never end up with
+    // consecutive separators (e.g. "https://host/subpath//" + "/rest")
+    return url.trim().replace(/\/+$/, '');
 };
 
 export const getServerUrl = (

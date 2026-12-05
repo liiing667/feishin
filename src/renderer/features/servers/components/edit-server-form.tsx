@@ -7,6 +7,7 @@ import i18n from '/@/i18n/i18n';
 import { api } from '/@/renderer/api';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { getServerById, useAuthStoreActions } from '/@/renderer/store';
+import { normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -75,7 +76,7 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
             // Check if we can skip authentication
             const usernameChanged = values.username !== server.username;
             const passwordProvided = values.password && values.password.trim() !== '';
-            const urlChanged = values.url !== server.url;
+            const urlChanged = normalizeServerUrl(values.url) !== normalizeServerUrl(server.url);
             const typeChanged = values.type !== server.type;
 
             // Skip authentication if username hasn't changed, password is empty, and URL/type haven't changed
@@ -99,7 +100,7 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     id: server.id,
                     name: values.name,
                     type: values.type,
-                    url: values.url,
+                    url: normalizeServerUrl(values.url),
                 };
             } else {
                 // Need to authenticate
@@ -133,7 +134,7 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     isAdmin: data.isAdmin,
                     name: values.name,
                     type: values.type,
-                    url: values.url,
+                    url: normalizeServerUrl(values.url),
                     userId: data.userId,
                     username: data.username,
                 };
@@ -157,7 +158,7 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
             }
 
             if (values.remoteUrl?.trim()) {
-                serverItem.remoteUrl = values.remoteUrl.trim().replace(/\/$/, '');
+                serverItem.remoteUrl = normalizeServerUrl(values.remoteUrl);
             } else {
                 serverItem.remoteUrl = undefined;
             }

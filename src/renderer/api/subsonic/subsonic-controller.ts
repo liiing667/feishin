@@ -15,7 +15,7 @@ import {
 } from '/@/renderer/features/player/components/audio-players';
 import { randomString } from '/@/renderer/utils';
 import { logger } from '/@/renderer/utils/logger';
-import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
+import { getServerUrl, normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ssNormalize } from '/@/shared/api/subsonic/subsonic-normalize';
 import {
     AlbumListSortType,
@@ -330,7 +330,7 @@ export const SubsonicController: InternalControllerEndpoint = {
             u: string;
         };
 
-        const cleanServerUrl = `${url.replace(/\/$/, '')}/rest`;
+        const cleanServerUrl = `${normalizeServerUrl(url)}/rest`;
 
         if (body.legacy) {
             credential = `u=${encodeURIComponent(body.username)}&p=${encodeURIComponent(body.password)}`;

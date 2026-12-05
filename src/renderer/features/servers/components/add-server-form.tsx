@@ -157,7 +157,7 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
             };
 
             if (form.values.remoteUrl?.trim()) {
-                serverItem.remoteUrl = form.values.remoteUrl.trim().replace(/\/$/, '');
+                serverItem.remoteUrl = normalizeServerUrl(form.values.remoteUrl);
             }
 
             if (form.values.preferRemoteUrl !== undefined) {
@@ -245,7 +245,7 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
             }
 
             if (values.remoteUrl?.trim()) {
-                serverItem.remoteUrl = values.remoteUrl.trim().replace(/\/$/, '');
+                serverItem.remoteUrl = normalizeServerUrl(values.remoteUrl);
             }
 
             if (values.preferRemoteUrl !== undefined) {
