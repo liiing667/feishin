@@ -28,6 +28,9 @@ import {
     useRomajiLyrics,
     useSyncedRomajiLyrics,
 } from '/@/renderer/features/lyrics/hooks/use-furigana-lyrics';
+import { getKaraokeSongKey } from '/@/renderer/features/lyrics/karaoke/karaoke-document';
+import { useKaraokeEditorRecord } from '/@/renderer/features/lyrics/karaoke/karaoke-editor.store';
+import { openKaraokeEditorModal } from '/@/renderer/features/lyrics/karaoke/karaoke-editor-modal';
 import { LyricsActions } from '/@/renderer/features/lyrics/lyrics-actions';
 import { SynchronizedKaraokeLyrics } from '/@/renderer/features/lyrics/synchronized-karaoke-lyrics';
 import {
@@ -50,7 +53,7 @@ import { Group } from '/@/shared/components/group/group';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
-import { LyricsOverride } from '/@/shared/types/domain-types';
+import { FullLyricsMetadata, LyricsOverride } from '/@/shared/types/domain-types';
 
 type LyricsProps = {
     fadeOutNoLyricsMessage?: boolean;
@@ -60,6 +63,9 @@ type LyricsProps = {
 export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' }: LyricsProps) => {
     const currentSong = usePlayerSong();
     const isRadioActive = useIsRadioActive();
+    const karaokeRecordKey = currentSong ? getKaraokeSongKey(currentSong) : null;
+    const karaokeRecord = useKaraokeEditorRecord(karaokeRecordKey);
+    const karaokePublished = karaokeRecord?.published ?? null;
 
     const isLyricsDisabled = isRadioActive;
 
@@ -160,32 +166,62 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
         return computeSelectedFromResult(data, preferLocalLyrics, indexToUse);
     }, [data, indexToUse, preferLocalLyrics]);
 
-    const { data: furiganaConvertedLyrics } = useFuriganaLyrics(lyrics?.lyrics, !!enableFurigana);
+    const publishedKaraokeLyrics = useMemo<FullLyricsMetadata | null>(() => {
+        if (!karaokePublished || !currentSong) {
+            return null;
+        }
+
+        return {
+            artist: currentSong.artistName ?? karaokeRecord?.song.artist ?? '',
+            lyrics: karaokePublished.lyrics,
+            name: currentSong.name || karaokeRecord?.song.title || '',
+            offsetMs: karaokePublished.offsetMs,
+            remote: false,
+            source: 'Karaoke editor',
+        };
+    }, [currentSong, karaokePublished, karaokeRecord]);
+
+    const activeLyrics = publishedKaraokeLyrics ?? lyrics;
+    const activeSynced = publishedKaraokeLyrics ? true : synced;
+
+    const { data: furiganaConvertedLyrics } = useFuriganaLyrics(
+        activeLyrics?.lyrics,
+        !!enableFurigana,
+    );
     const { data: romajiConvertedLyrics, isFetching: isFetchingRomaji } = useRomajiLyrics(
-        lyrics?.lyrics,
+        activeLyrics?.lyrics,
         !!enableRomaji,
     );
 
     const rawSyncedLyrics = useMemo(() => {
-        if (!synced || !lyrics || !('lyrics' in lyrics) || !Array.isArray(lyrics.lyrics)) {
+        if (
+            !activeSynced ||
+            !activeLyrics ||
+            !('lyrics' in activeLyrics) ||
+            !Array.isArray(activeLyrics.lyrics)
+        ) {
             return null;
         }
 
-        return lyrics.lyrics;
-    }, [lyrics, synced]);
+        return activeLyrics.lyrics;
+    }, [activeLyrics, activeSynced]);
 
     const displayLyrics = useMemo(() => {
-        if (isLyricsDisabled || !lyrics) return null;
+        if (isLyricsDisabled || !activeLyrics) return null;
         if (enableFurigana && furiganaConvertedLyrics) {
-            return { ...lyrics, lyrics: furiganaConvertedLyrics };
+            return { ...activeLyrics, lyrics: furiganaConvertedLyrics };
         }
-        return lyrics;
-    }, [enableFurigana, isLyricsDisabled, lyrics, furiganaConvertedLyrics]);
+        return activeLyrics;
+    }, [enableFurigana, isLyricsDisabled, activeLyrics, furiganaConvertedLyrics]);
 
-    const currentOffsetMs = useMemo(() => {
+    const queryCurrentOffsetMs = useMemo(() => {
         if (!data) return 0;
         return getDisplayOffset(lyrics, data.selectedOffsetMs, indexToUse, data.local, delayMs);
     }, [data, delayMs, indexToUse, lyrics]);
+
+    const currentOffsetMs = publishedKaraokeLyrics
+        ? (publishedKaraokeLyrics.offsetMs ?? queryCurrentOffsetMs)
+        : queryCurrentOffsetMs;
 
     const layers = useMemo(() => {
         if (!Array.isArray(data?.local)) {
@@ -213,6 +249,10 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
     );
 
     const visibleOverlayLayers = useMemo(() => {
+        if (publishedKaraokeLyrics) {
+            return [];
+        }
+
         if (!layers?.overlayLayers.length || !visibleOverlayKeys.size) {
             return [];
         }
@@ -220,7 +260,7 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
         return layers.overlayLayers.filter((layer) =>
             visibleOverlayKeys.has(getOverlayLayerKey(layer)),
         );
-    }, [layers, visibleOverlayKeys]);
+    }, [layers, visibleOverlayKeys, publishedKaraokeLyrics]);
 
     const pronunciationLyricsOverlay = useMemo(() => {
         const layer = visibleOverlayLayers.find(
@@ -249,12 +289,12 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
     }, [visibleOverlayLayers]);
 
     const selectedAgents = useMemo(() => {
-        if (!lyrics || !('synced' in lyrics) || !lyrics.synced) {
+        if (!activeLyrics || !('synced' in activeLyrics) || !activeLyrics.synced) {
             return undefined;
         }
 
-        return lyrics.agents;
-    }, [lyrics]);
+        return activeLyrics.agents;
+    }, [activeLyrics]);
 
     const displayOffsetMs = isLyricsDisabled ? 0 : currentOffsetMs;
     const useServerPronunciation = !!pronunciationLyricsOverlay;
@@ -271,12 +311,12 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
     );
 
     const isKaraoke = useMemo(() => {
-        if (!synced || !displayLyrics || !('lyrics' in displayLyrics)) {
+        if (!activeSynced || !displayLyrics || !('lyrics' in displayLyrics)) {
             return false;
         }
 
         return Array.isArray(displayLyrics.lyrics) && lyricsHasWordCues(displayLyrics.lyrics);
-    }, [displayLyrics, synced]);
+    }, [displayLyrics, activeSynced]);
 
     const syncedLyricsProps = useMemo(() => {
         if (!displayLyrics) {
@@ -393,10 +433,10 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
     }, [currentSong, lyricsKey]);
 
     const fetchTranslation = useCallback(async () => {
-        if (!lyrics || isLyricsDisabled) return;
-        const originalLyrics = Array.isArray(lyrics.lyrics)
-            ? lyrics.lyrics.map((line) => getLyricLineText(line)).join('\n')
-            : lyrics.lyrics;
+        if (!activeLyrics || isLyricsDisabled) return;
+        const originalLyrics = Array.isArray(activeLyrics.lyrics)
+            ? activeLyrics.lyrics.map((line) => getLyricLineText(line)).join('\n')
+            : activeLyrics.lyrics;
         const TranslatedText: null | string = await translateLyrics(
             originalLyrics,
             translationApiKey,
@@ -407,7 +447,7 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
         setShowTranslation(true);
     }, [
         isLyricsDisabled,
-        lyrics,
+        activeLyrics,
         translationApiKey,
         translationApiProvider,
         translationTargetLanguage,
@@ -469,10 +509,11 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
 
     const isWaitingForRomaji =
         !!enableRomaji &&
-        !!lyrics &&
+        !!activeLyrics &&
         (isFetchingRomaji || (shouldGenerateSyncedRomaji && isFetchingSyncedRomaji));
 
     const isLoadingLyrics =
+        !karaokePublished &&
         shouldFetchLyrics &&
         (isWaitingToFetchLyrics || isLoading || isRefetching || isWaitingForRomaji);
     const hasNoLyrics = !displayLyrics;
@@ -499,10 +540,20 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
     }, [isLoadingLyrics, hasNoLyrics, fadeOutNoLyricsMessage]);
 
     const handleExportLyrics = useCallback(() => {
-        if (lyrics && !isLyricsDisabled) {
-            openLyricsExportModal({ lyrics, offsetMs: currentOffsetMs, synced });
+        if (activeLyrics && !isLyricsDisabled) {
+            openLyricsExportModal({
+                lyrics: activeLyrics as FullLyricsMetadata,
+                offsetMs: currentOffsetMs,
+                synced: activeSynced,
+            });
         }
-    }, [currentOffsetMs, isLyricsDisabled, lyrics, synced]);
+    }, [activeLyrics, activeSynced, currentOffsetMs, isLyricsDisabled]);
+
+    const handleOpenKaraokeEditor = useCallback(() => {
+        if (currentSong) {
+            openKaraokeEditorModal(currentSong);
+        }
+    }, [currentSong]);
 
     const handleOpenSettings = () => {
         openLyricsSettingsModal(settingsKey);
@@ -546,7 +597,7 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
                                 initial={{ opacity: 0 }}
                                 transition={{ duration: 0.5 }}
                             >
-                                {synced && syncedLyricsProps ? (
+                                {activeSynced && syncedLyricsProps ? (
                                     isKaraoke ? (
                                         <SynchronizedKaraokeLyrics
                                             {...syncedLyricsProps}
@@ -574,9 +625,10 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
                 <div className={styles.actionsContainer}>
                     <LyricsActions
                         hasLyrics={!!displayLyrics}
-                        index={indexToUse}
-                        languages={languages}
+                        index={karaokePublished ? 0 : indexToUse}
+                        languages={karaokePublished ? [] : languages}
                         offsetMs={displayOffsetMs}
+                        onOpenKaraokeEditor={handleOpenKaraokeEditor}
                         onExportLyrics={handleExportLyrics}
                         onRemoveLyric={handleOnRemoveLyric}
                         onSearchOverride={handleOnSearchOverride}
@@ -587,10 +639,10 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
                                 : undefined
                         }
                         onUpdateOffset={handleUpdateOffset}
-                        overlayLayers={overlayLayerToggles}
+                        overlayLayers={karaokePublished ? [] : overlayLayerToggles}
                         setIndex={setIndex}
                         settingsKey={settingsKey}
-                        visibleOverlayKeys={visibleOverlayKeys}
+                        visibleOverlayKeys={karaokePublished ? new Set() : visibleOverlayKeys}
                     />
                 </div>
             </div>

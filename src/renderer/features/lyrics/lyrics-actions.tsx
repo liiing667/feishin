@@ -10,7 +10,7 @@ import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Group } from '/@/shared/components/group/group';
-import { AppIcon } from '/@/shared/components/icon/icon';
+import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { NumberInput } from '/@/shared/components/number-input/number-input';
 import { Popover } from '/@/shared/components/popover/popover';
 import { Stack } from '/@/shared/components/stack/stack';
@@ -30,6 +30,7 @@ interface LyricsActionsProps {
     index: number;
     languages: { label: string; value: string }[];
     offsetMs: number;
+    onOpenKaraokeEditor?: () => void;
     onExportLyrics: () => void;
     onRemoveLyric: () => void;
     onSearchOverride: (params: LyricsOverride) => void;
@@ -71,6 +72,7 @@ export const LyricsActions = ({
     index,
     languages,
     offsetMs,
+    onOpenKaraokeEditor,
     onExportLyrics,
     onRemoveLyric,
     onSearchOverride,
@@ -128,6 +130,7 @@ export const LyricsActions = ({
 
     const showTopRow =
         hasLyrics ||
+        !!onOpenKaraokeEditor ||
         hasMultipleLanguages ||
         quickOverlayLayers.length > 0 ||
         extraOverlayLayers.length > 0;
@@ -233,6 +236,19 @@ export const LyricsActions = ({
         <div className={styles.root}>
             {showTopRow ? (
                 <Group className={styles.topRow} gap="xs" justify="center">
+                    {onOpenKaraokeEditor ? (
+                        <Button
+                            data-testid="karaoke-editor-open"
+                            disabled={isActionsDisabled}
+                            leftSection={<Icon icon="edit" size="sm" />}
+                            onClick={onOpenKaraokeEditor}
+                            size="compact-sm"
+                            uppercase
+                            variant="subtle"
+                        >
+                            Karaoke editor
+                        </Button>
+                    ) : null}
                     {hasLyrics ? (
                         <Button
                             onClick={onExportLyrics}

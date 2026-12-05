@@ -648,7 +648,13 @@ export const tickLyricsAnimation = (state: AnimEngineState, opts: TickOptions): 
         }
 
         const setUpEarly = 2;
-        const effectiveEnd = Math.max(nextTime, time + lineData.duration + 0.05);
+        // Keep the tail boundary active long enough for the RAF/timing offset
+        // at the final word end. A 50ms grace let the last word fall out of
+        // the animation branch and lose its completed highlight at the endpoint.
+        const effectiveEnd = Math.max(
+            nextTime,
+            time + lineData.duration + DEFAULT_ENDING_THRESHOLD,
+        );
         const isLineInRange =
             interpolatedTimeSec + setUpEarly >= time && interpolatedTimeSec < effectiveEnd;
 

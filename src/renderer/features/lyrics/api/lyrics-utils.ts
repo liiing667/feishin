@@ -65,7 +65,10 @@ export const getCurrentWordIndex = (cueLine: SyncedCueLine, timeInMs: number): n
         }
     }
 
-    return -1;
+    // Include the final endpoint. The last word must remain selected/highlighted
+    // at its end boundary instead of reporting an invalid -1 index.
+    const lastWord = cueLine.words[cueLine.words.length - 1];
+    return timeInMs >= lastWord.startMs ? cueLine.words.length - 1 : -1;
 };
 
 export const getWordProgress = (word: SyncedWordCue, timeInMs: number): number => {
