@@ -35,6 +35,7 @@ import utc from 'dayjs/plugin/utc';
 import formatDuration from 'format-duration';
 
 import i18n from '/@/i18n/i18n';
+import { parsePartialIsoDate, parsePartialIsoDateFromApi } from '/@/shared/api/partial-iso-date';
 import { Rating } from '/@/shared/components/rating/rating';
 
 dayjs.extend(relativeTime);
@@ -104,6 +105,8 @@ export const formatDateAbsoluteUTC = (key: null | string) =>
 
 const PARTIAL_ISO_YEAR = /^\d{4}$/;
 const PARTIAL_ISO_YEAR_MONTH = /^\d{4}-\d{2}$/;
+const PARTIAL_ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const FULL_ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]/;
 
 export const formatPartialIsoDateUTC = (key: null | string): string => {
     if (!key) {
@@ -125,6 +128,10 @@ export const formatPartialIsoDateUTC = (key: null | string): string => {
     }
 
     if (PARTIAL_ISO_YEAR_MONTH.test(trimmedKey)) {
+        if (!parsePartialIsoDate(trimmedKey).date) {
+            return trimmedKey;
+        }
+
         const d = dayjs.utc(`${trimmedKey}-01`);
         if (!d.isValid()) {
             return trimmedKey;
@@ -135,6 +142,14 @@ export const formatPartialIsoDateUTC = (key: null | string): string => {
             timeZone: 'UTC',
             year: 'numeric',
         }).format(d.toDate());
+    }
+
+    if (PARTIAL_ISO_DATE.test(trimmedKey) && !parsePartialIsoDate(trimmedKey).date) {
+        return trimmedKey;
+    }
+
+    if (FULL_ISO_TIMESTAMP.test(trimmedKey) && !parsePartialIsoDateFromApi(trimmedKey).date) {
+        return trimmedKey;
     }
 
     return dayjs.utc(trimmedKey).format('ll');
