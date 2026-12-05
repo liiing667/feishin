@@ -7,6 +7,7 @@ import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import {
+    isShuffleEnabled,
     setTimestamp,
     useCurrentServerId,
     usePlayerActions,
@@ -168,12 +169,32 @@ export const useSaveQueue = () => {
                 throw new Error(`${t('error.multipleServerSaveQueueError')}`);
             }
 
+            // Save the order that is actually playing, not the display order. The server
+            // only stores songs plus one current index, so this is what lets another
+            // client (or a restore after restart) resume the same shuffle sequence.
+            const { default: defaultIds, shuffled, songs } = state.queue;
+            const playOrderIds = isShuffleEnabled(state)
+                ? shuffled.map((queueIndex) => defaultIds[queueIndex])
+                : defaultIds;
+            const playOrderSongs = playOrderIds.flatMap((uniqueId) => {
+                const song = songs[uniqueId];
+                return song ? [song] : [];
+            });
+            const currentSong = state.getCurrentSong();
+            const currentIndex =
+                currentSong === undefined
+                    ? undefined
+                    : playOrderSongs.findIndex((song) => song._uniqueId === currentSong._uniqueId);
+
             return api.controller.savePlayQueue({
                 apiClientProps: { serverId },
                 query: {
-                    currentIndex: queue.items.length > 0 ? state.player.index : undefined,
+                    currentIndex:
+                        currentIndex !== undefined && currentIndex >= 0
+                            ? currentIndex
+                            : undefined,
                     positionMs: useTimestampStoreBase.getState().timestamp * 1000,
-                    songs: queue.items.map((item) => item.id),
+                    songs: playOrderSongs.map((song) => song.id),
                 },
             });
         },

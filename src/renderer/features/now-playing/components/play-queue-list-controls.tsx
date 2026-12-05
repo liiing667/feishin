@@ -17,7 +17,12 @@ import {
 } from '/@/renderer/features/shared/components/list-config-menu';
 import { MoreButton } from '/@/renderer/features/shared/components/more-button';
 import { SearchInput } from '/@/renderer/features/shared/components/search-input';
-import { useCurrentServer, usePlayerStoreBase } from '/@/renderer/store';
+import {
+    isShuffleEnabled,
+    mapShuffledToQueueIndex,
+    useCurrentServer,
+    usePlayerStoreBase,
+} from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Box } from '/@/shared/components/box/box';
@@ -104,7 +109,10 @@ export const PlayQueueListControls = ({
     };
 
     const handleJumpToCurrent = () => {
-        const index = usePlayerStoreBase.getState().player.index;
+        const state = usePlayerStoreBase.getState();
+        const index = isShuffleEnabled(state)
+            ? mapShuffledToQueueIndex(state.player.index, state.queue.shuffled)
+            : state.player.index;
         if (index !== -1) {
             tableRef.current?.scrollToIndex(index);
         }
