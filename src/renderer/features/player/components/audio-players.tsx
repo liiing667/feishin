@@ -10,6 +10,7 @@ import { JukeboxPlayer } from '/@/renderer/features/player/audio-player/jukebox-
 import { MpvPlayer } from '/@/renderer/features/player/audio-player/mpv-player';
 import { WebPlayer } from '/@/renderer/features/player/audio-player/web-player';
 import { SleepTimerHook } from '/@/renderer/features/player/components/sleep-timer-button';
+import { GaplessWebPlayer } from '/@/renderer/features/player/gapless/gapless-web-player';
 import { AutoDJHook } from '/@/renderer/features/player/hooks/use-auto-dj';
 import { AutosaveHook } from '/@/renderer/features/player/hooks/use-autosave';
 import { MediaSessionHook } from '/@/renderer/features/player/hooks/use-media-session';
@@ -43,6 +44,7 @@ import {
     updateQueueFavorites,
     updateQueueRatings,
     useCurrentServerId,
+    usePlayerProperties,
     usePlaybackSettings,
     usePlaybackType,
     useSettingsStoreActions,
@@ -50,7 +52,7 @@ import {
 import { logger } from '/@/renderer/utils/logger';
 import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
-import { PlayerType } from '/@/shared/types/types';
+import { PlayerStyle, PlayerType } from '/@/shared/types/types';
 const CODEC_PROBES = [
     { codec: 'mp3', container: 'mp3', mime: 'audio/mpeg' },
 
@@ -190,6 +192,7 @@ const AudioPlayersContent = ({
     webAudio: boolean;
 }) => {
     const isRadioActive = useIsRadioActive();
+    const transitionType = usePlayerProperties().transitionType;
 
     useEffect(() => {
         logger.info('Playback engine', { playbackType });
@@ -381,7 +384,7 @@ const AudioPlayersContent = ({
             return <RadioWebPlayer />;
         }
 
-        return <WebPlayer />;
+        return transitionType === PlayerStyle.GAPLESS ? <GaplessWebPlayer /> : <WebPlayer />;
     }
 
     if (playbackType === PlayerType.DLNA) {
